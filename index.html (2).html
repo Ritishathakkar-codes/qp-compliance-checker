@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QP Compliance Checker</title>
+<!-- Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- Mammoth.js - DOCX to text in browser -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<!-- PDF.js - PDF to text in browser -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#f8f7f4;--bg2:#fff;--bg3:#f1f0ec;--text:#1a1a1a;--text2:#555;--text3:#888;
+  --border:#e0ddd6;--border2:#c8c5bc;
+  --green:#16a34a;--green-h:#15803d;--blue:#2563eb;--red:#dc2626;--warn:#ca8a04;
+  --purple:#7c3aed;--r:8px;--rl:12px}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6}
+input,textarea,select{font-family:inherit;font-size:14px;width:100%;padding:8px 12px;border:1px solid var(--border2);border-radius:var(--r);background:var(--bg2);color:var(--text);outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(22,163,74,.1)}
+button{font-family:inherit;cursor:pointer;border:1px solid var(--border2);border-radius:var(--r);background:var(--bg2);color:var(--text);padding:8px 14px;font-size:14px;transition:all .15s}
+button:hover{background:var(--bg3)}button:active{transform:scale(.98)}
+.gn{background:var(--green);color:#fff;border-color:var(--green)}.gn:hover{background:var(--green-h);color:#fff}
+.bl{background:var(--blue);color:#fff;border-color:var(--blue)}.bl:hover{background:#1d4ed8;color:#fff}
+.rd{background:var(--red);color:#fff;border-color:var(--red)}.rd:hover{background:#b91c1c;color:#fff}
+.pu{background:var(--purple);color:#fff;border-color:var(--purple)}.pu:hover{background:#6d28d9;color:#fff}
+.ot{background:transparent;border:1px solid var(--border2);color:var(--text2)}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rl);padding:1.25rem}
+.badge{display:inline-block;font-size:11px;padding:3px 8px;border-radius:4px;font-weight:600}
+.ba{background:#dcfce7;color:#166534}.bc{background:#dbeafe;color:#1e40af}
+.lbl{font-size:12px;color:var(--text2);margin-bottom:5px;display:block;font-weight:600}
+.g12{display:grid;gap:12px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.f1{flex:1}
+nav{background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.page{padding:24px;max-width:1020px;margin:0 auto;width:100%}
+.st{font-size:17px;font-weight:700;margin-bottom:14px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;padding:9px 12px;color:var(--text2);font-weight:600;background:var(--bg3);border-bottom:1px solid var(--border);white-space:nowrap}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tbl tbody tr:hover{background:var(--bg3)}.tbl tr:last-child td{border-bottom:none}
+/* Upload area */
+.ua{border:2px dashed var(--border2);border-radius:var(--rl);padding:1.1rem;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.ua:hover{border-color:var(--green);background:rgba(22,163,74,.03)}
+.ua.on{border-color:var(--green);background:rgba(22,163,74,.04)}
+.ua.extracting{border-color:var(--blue);background:rgba(37,99,235,.04)}
+.ua.err-state{border-color:var(--red);background:rgba(220,38,38,.04)}
+.file-types{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.ft-badge{font-size:10px;padding:2px 7px;border-radius:3px;font-weight:600;border:1px solid}
+.ft-pdf{background:#fef2f2;color:#991b1b;border-color:#fca5a5}
+.ft-doc{background:#dbeafe;color:#1e40af;border-color:#93c5fd}
+.ft-txt{background:#f0fdf4;color:#166534;border-color:#86efac}
+/* Alerts */
+.al{padding:10px 14px;border-radius:var(--r);font-size:13px;border:1px solid;line-height:1.6}
+.ae{background:#fef2f2;color:#991b1b;border-color:#fca5a5}
+.ao{background:#f0fdf4;color:#166534;border-color:#86efac}
+.ai{background:#f0fdf4;color:#166534;border-color:#86efac}
+.ap{background:#f5f3ff;color:#5b21b6;border-color:#c4b5fd}
+.aw{background:#fefce8;color:#854d0e;border-color:#fde047}
+/* Spinner */
+.sp{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:5px}
+.sp-dark{display:inline-block;width:13px;height:13px;border:2px solid rgba(37,99,235,.2);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:4px}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Tabs */
+.tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:20px;overflow-x:auto}
+.tab{padding:9px 18px;font-size:13px;cursor:pointer;border-bottom:2px solid transparent;color:var(--text2);background:none;border-left:none;border-right:none;border-top:none;border-radius:0;white-space:nowrap}
+.tab.on{color:var(--green);border-bottom-color:var(--green);font-weight:700}
+/* Modal */
+.mbo{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(2px)}
+.mdi{background:var(--bg2);border-radius:var(--rl);padding:1.75rem;width:430px;max-width:95vw;border:1px solid var(--border);box-shadow:0 8px 30px rgba(0,0,0,.15)}
+/* Key box */
+.kb{background:#f0fdf4;border:1px solid #86efac;border-radius:var(--rl);padding:14px 16px}
+.sn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;background:var(--green);color:#fff;border-radius:50%;font-size:11px;font-weight:700;margin-right:6px;flex-shrink:0}
+/* Login */
+.lw{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#dcfce7,#f8f7f4,#dbeafe)}
+.lc{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:2rem;width:420px;max-width:95vw;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+.tc{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:640px){.tc{grid-template-columns:1fr}}
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+@media(max-width:680px){.cg{grid-template-columns:1fr}}
+.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:18px}
+.mc{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rl);padding:14px;text-align:center}
+.ml{font-size:11px;color:var(--text2);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.mv{font-size:24px;font-weight:700}
+.si{padding:9px 13px;background:var(--bg3);border-radius:var(--r);font-size:13px;margin-bottom:7px;border-left:3px solid var(--green);line-height:1.5}
+.gi{padding:9px 13px;background:#fefce8;border-radius:var(--r);font-size:13px;margin-bottom:7px;border-left:3px solid #eab308;color:#854d0e;line-height:1.5}
+.pb{height:7px;background:var(--bg3);border-radius:4px;overflow:hidden;min-width:50px}
+.pf{height:100%;border-radius:4px}
+.cob{font-size:11px;background:#dbeafe;color:#1e40af;padding:2px 7px;border-radius:3px;font-weight:600}
+.blb{font-size:11px;background:#ede9fe;color:#5b21b6;padding:2px 7px;border-radius:3px;font-weight:600}
+code{font-family:monospace;background:var(--bg3);padding:1px 5px;border-radius:3px;font-size:12px;border:1px solid var(--border)}
+a{color:var(--green)}
+@media print{nav,.no-print{display:none!important}body{background:#fff}.page{padding:0;max-width:100%}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ── PDF.js worker setup ────────────────────────────────────────
+if(typeof pdfjsLib !== 'undefined'){
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+const BC={'Remember':'#6366f1','Understand':'#0ea5e9','Apply':'#10b981','Analyse':'#f59e0b','Evaluate':'#ef4444','Create':'#8b5cf6'};
+const BL=['Remember','Understand','Apply','Analyse','Evaluate','Create'];
+let CI={};
+
+const S={
+  screen:'login',user:null,
+  users:[{id:1,username:'admin',password:'admin123',role:'admin',name:'Admin'}],
+  depts:[],analyses:[],modal:null,
+  nd:{name:'',cn:'',cu:'',cp:''},
+  as:{qf:null,sf:null,qt:'',st:'',qExtracting:false,sExtracting:false,qExtErr:'',sExtErr:'',loading:false,result:null,err:null},
+  bg:{sf:null,st:'',bExtracting:false,bExtErr:'',loading:false,result:null,err:null,course:'',totalMarks:70,numCOs:6},
+  lf:{u:'',p:'',err:''},
+  key:localStorage.getItem('qp_groq')||'',
+  tab:'depts',
+  ctab:'blueprint'
+};
+
+function render(){
+  Object.values(CI).forEach(c=>{try{c.destroy()}catch(e){}});CI={};
+  document.getElementById('app').innerHTML=view();
+  bind();
+  if(S.as.result) setTimeout(()=>drawCharts(S.as.result),50);
+  if(S.bg.result) setTimeout(()=>drawBlueprintCharts(S.bg.result),50);
+}
+function view(){
+  if(S.screen==='login') return loginV();
+  if(S.user?.role==='admin') return adminV();
+  return coordV();
+}
+
+/* ═══════════════════════════════════════════════════════
+   FILE EXTRACTION — PDF, DOCX, TXT all in browser
+═══════════════════════════════════════════════════════ */
+async function extractText(file){
+  const name=file.name.toLowerCase();
+  if(name.endsWith('.txt')) return readAsText(file);
+  if(name.endsWith('.pdf')) return extractPDF(file);
+  if(name.endsWith('.docx')||name.endsWith('.doc')) return extractDOCX(file);
+  throw new Error('Unsupported file type. Please use PDF, DOCX, or TXT.');
+}
+
+function readAsText(file){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>res(r.result);
+    r.onerror=()=>rej(new Error('Could not read file'));
+    r.readAsText(file);
+  });
+}
+
+async function extractPDF(file){
+  if(typeof pdfjsLib==='undefined') throw new Error('PDF.js not loaded. Please refresh the page.');
+  const arrayBuffer=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:arrayBuffer}).promise;
+  let text='';
+  for(let i=1;i<=pdf.numPages;i++){
+    const page=await pdf.getPage(i);
+    const content=await page.getTextContent();
+    const pageText=content.items.map(item=>item.str).join(' ');
+    text+=pageText+'\n';
+  }
+  if(!text.trim()) throw new Error('No readable text found in PDF. It may be a scanned/image PDF.');
+  return text.trim();
+}
+
+async function extractDOCX(file){
+  if(typeof mammoth==='undefined') throw new Error('Mammoth.js not loaded. Please refresh the page.');
+  const arrayBuffer=await file.arrayBuffer();
+  const result=await mammoth.extractRawText({arrayBuffer});
+  if(!result.value.trim()) throw new Error('No text found in the Word document.');
+  return result.value.trim();
+}
+
+function fileIcon(name){
+  if(!name) return '📄';
+  const n=name.toLowerCase();
+  if(n.endsWith('.pdf')) return '📕';
+  if(n.endsWith('.docx')||n.endsWith('.doc')) return '📘';
+  return '📄';
+}
+
+function fileTypeBadges(){
+  return `<div class="file-types">
+    <span class="ft-badge ft-pdf">PDF</span>
+    <span class="ft-badge ft-doc">DOCX</span>
+    <span class="ft-badge ft-doc">DOC</span>
+    <span class="ft-badge ft-txt">TXT</span>
+  </div>`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   LOGIN
+═══════════════════════════════════════════════════════ */
+function loginV(){return `<div class="lw"><div class="lc">
+<div style="font-size:32px;margin-bottom:8px">📋</div>
+<div style="font-size:20px;font-weight:700;margin-bottom:3px">QP Compliance Checker</div>
+<div style="font-size:13px;color:var(--text2);margin-bottom:18px">Gap Analysis + Blueprint Generator · Free via Groq</div>
+<div class="g12">
+  <div><span class="lbl">Username</span><input id="lu" placeholder="Username" value="${S.lf.u}"></div>
+  <div><span class="lbl">Password</span><input id="lp" type="password" placeholder="Password"></div>
+  ${S.lf.err?`<div class="al ae">${S.lf.err}</div>`:''}
+  <button class="gn" id="b-login" style="width:100%;padding:10px;font-size:15px">Sign In →</button>
+</div>
+<div style="margin-top:14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;font-size:12px;color:var(--text2)">
+  Admin: <code>admin</code> / <code>admin123</code>
+</div></div></div>`;}
+
+/* ═══════════════════════════════════════════════════════
+   NAV
+═══════════════════════════════════════════════════════ */
+function navV(){const a=S.user.role==='admin';return `<nav>
+<div style="font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px">📋 QP Compliance Checker</div>
+<div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text2)">
+  <span style="font-weight:600">${S.user.name}</span>
+  <span class="badge ${a?'ba':'bc'}">${a?'Admin':'Coordinator'}</span>
+  ${S.user.dept?`<span style="color:var(--text3);font-size:12px">${S.user.dept}</span>`:''}
+  <button id="b-out" class="ot" style="font-size:12px;padding:5px 11px">Sign out</button>
+</div></nav>`;}
+
+/* ═══════════════════════════════════════════════════════
+   ADMIN
+═══════════════════════════════════════════════════════ */
+function adminV(){return `${navV()}<div class="page">
+<div class="tabs">
+  <button class="tab${S.tab==='depts'?' on':''}" data-tab="depts">Departments</button>
+  <button class="tab${S.tab==='users'?' on':''}" data-tab="users">Users</button>
+  <button class="tab${S.tab==='log'?' on':''}" data-tab="log">Analysis Log</button>
+</div>
+${S.tab==='depts'?deptsV():S.tab==='users'?usersV():logV()}
+</div>${S.modal==='add'?addModalV():''}`;}
+
+function deptsV(){return `<div class="row" style="margin-bottom:14px">
+<div class="f1 st" style="margin:0">Departments</div>
+<button class="gn" id="b-add">+ Add Department</button></div>
+${S.depts.length===0?`<div style="text-align:center;padding:3rem;color:var(--text2)"><div style="font-size:36px;margin-bottom:8px">🏛️</div><strong>No departments yet.</strong><br>Add one to assign a coordinator.</div>`:`
+<div class="card" style="padding:0;overflow:auto"><table class="tbl">
+<thead><tr><th>Department</th><th>Coordinator</th><th>Username</th><th>Analyses</th><th></th></tr></thead>
+<tbody>${S.depts.map(d=>{const n=S.analyses.filter(a=>a.did===d.id).length;
+return `<tr><td><strong>${d.name}</strong></td><td>${d.cn}</td><td><code>${d.cu}</code></td><td>${n}</td>
+<td><button class="rd" data-del="${d.id}" style="font-size:12px;padding:4px 9px">Remove</button></td></tr>`;
+}).join('')}</tbody></table></div>`}`;}
+
+function usersV(){return `<div class="st">All Users</div>
+<div class="card" style="padding:0;overflow:auto"><table class="tbl">
+<thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Department</th></tr></thead>
+<tbody>${S.users.map(u=>`<tr><td>${u.name}</td><td><code>${u.username}</code></td>
+<td><span class="badge ${u.role==='admin'?'ba':'bc'}">${u.role==='admin'?'Admin':'Coordinator'}</span></td>
+<td>${u.dept||'—'}</td></tr>`).join('')}</tbody></table></div>`;}
+
+function logV(){return `<div class="st">Analysis Log</div>
+${S.analyses.length===0?`<div style="text-align:center;padding:3rem;color:var(--text2)"><div style="font-size:36px;margin-bottom:8px">📊</div><strong>No analyses yet.</strong></div>`:`
+<div class="card" style="padding:0;overflow:auto"><table class="tbl">
+<thead><tr><th>Date</th><th>Department</th><th>QP Name</th><th>Questions</th><th>Compliance</th></tr></thead>
+<tbody>${S.analyses.map(a=>`<tr>
+<td style="font-size:12px;color:var(--text2)">${a.date}</td><td>${a.dn}</td><td>${a.qn}</td><td>${a.q||'—'}</td>
+<td><span class="badge" style="background:${a.c>=75?'#dcfce7':a.c>=50?'#fef9c3':'#fee2e2'};color:${a.c>=75?'#166534':a.c>=50?'#854d0e':'#991b1b'}">${a.c}%</span></td>
+</tr>`).join('')}</tbody></table></div>`}`;}
+
+function addModalV(){const d=S.nd;return `<div class="mbo" id="mbo"><div class="mdi">
+<div style="font-size:15px;font-weight:700;margin-bottom:16px">🏛️ Add Department</div>
+<div class="g12">
+  <div><span class="lbl">Department Name</span><input id="nd-n" placeholder="e.g. Computer Engineering" value="${d.name}"></div>
+  <div><span class="lbl">Coordinator Name</span><input id="nd-cn" placeholder="e.g. Prof. R. Mehta" value="${d.cn}"></div>
+  <hr style="border:none;border-top:1px solid var(--border)">
+  <div style="font-size:11px;color:var(--text2);font-weight:700;letter-spacing:.05em">COORDINATOR CREDENTIALS</div>
+  <div><span class="lbl">Username</span><input id="nd-cu" placeholder="e.g. mehta_ce" value="${d.cu}"></div>
+  <div><span class="lbl">Password</span><input id="nd-cp" placeholder="Set a password" value="${d.cp}"></div>
+  <div class="row" style="margin-top:6px">
+    <button class="ot f1" id="b-mc">Cancel</button>
+    <button class="gn f1" id="b-ms">✓ Create</button>
+  </div>
+</div></div></div>`;}
+
+/* ═══════════════════════════════════════════════════════
+   COORDINATOR WRAPPER
+═══════════════════════════════════════════════════════ */
+function coordV(){
+  const hk=!!S.key;
+  return `${navV()}<div class="page">
+<div class="kb" style="margin-bottom:16px">
+  <div style="font-size:13px;font-weight:700;margin-bottom:8px">🔑 Groq API Key <span style="font-weight:400;color:var(--green);font-size:12px">(Free — console.groq.com)</span></div>
+  <div class="row" style="gap:8px">
+    <input id="k-in" type="password" placeholder="gsk_..." value="${S.key}" style="flex:1;font-family:monospace;font-size:13px">
+    <button id="b-sk" style="white-space:nowrap;padding:7px 14px;background:var(--green);color:#fff;border-color:var(--green);font-size:13px">${hk?'✓ Saved':'Save Key'}</button>
+  </div>
+  ${hk?`<div style="font-size:12px;color:var(--green);margin-top:5px">✅ Ready.</div>`:
+       `<div style="font-size:11px;color:var(--text2);margin-top:4px">Get free key: <a href="https://console.groq.com" target="_blank">console.groq.com</a> → API Keys → Create API Key</div>`}
+</div>
+<div class="tabs">
+  <button class="tab${S.ctab==='blueprint'?' on':''}" data-ctab="blueprint">📘 Blueprint Generator</button>
+  <button class="tab${S.ctab==='analyse'?' on':''}" data-ctab="analyse">🔍 QP Gap Analysis</button>
+</div>
+${S.ctab==='blueprint' ? blueprintV() : analyseV()}
+</div>`;}
+
+/* ═══════════════════════════════════════════════════════
+   REUSABLE UPLOAD BOX BUILDER
+═══════════════════════════════════════════════════════ */
+function uploadBox({id, fileObj, extracting, extErr, label}){
+  let icon='📄', name='', statusLine='';
+  if(extracting){
+    icon='⏳';
+    statusLine=`<div style="color:var(--blue);font-size:12px;margin-top:4px"><span class="sp-dark"></span>Extracting text...</div>`;
+  } else if(extErr){
+    icon='❌';
+    statusLine=`<div style="color:var(--red);font-size:11px;margin-top:4px">${extErr}</div>`;
+  } else if(fileObj){
+    icon=fileIcon(fileObj.name);
+    name=fileObj.name;
+    statusLine=`<div style="color:var(--green);font-size:12px;margin-top:3px">✓ Text extracted successfully</div>`;
+  }
+  const cls=`ua${fileObj&&!extErr?' on':extracting?' extracting':extErr?' err-state':''}`;
+  return `<div class="${cls}" id="${id}-drop">
+  <div style="font-size:22px;margin-bottom:4px">${icon}</div>
+  <div style="font-size:13px;color:var(--text2);font-weight:${fileObj?'600':'400'}">${fileObj?name:`Click to upload ${label}`}</div>
+  ${fileTypeBadges()}
+  ${!fileObj?`<div style="font-size:11px;color:var(--text3);margin-top:4px">or paste text below</div>`:''}
+  ${statusLine}
+  <input type="file" id="${id}-file" accept=".txt,.pdf,.doc,.docx" style="display:none">
+</div>`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   BLUEPRINT GENERATOR
+═══════════════════════════════════════════════════════ */
+function blueprintV(){
+  const bg=S.bg;
+  return `<div>
+<div class="st" style="margin-bottom:4px">📘 Course Blueprint Generator</div>
+<p style="font-size:13px;color:var(--text2);margin-bottom:16px">Upload your syllabus (PDF, Word, or TXT) — AI generates a complete Course Blueprint with COs, Bloom's levels, PO mapping, and target marks.</p>
+
+<div class="card g12" style="margin-bottom:16px">
+  <div class="tc">
+    <div>
+      <span class="lbl">Course / Subject Name</span>
+      <input id="bg-course" placeholder="e.g. Object Oriented Programming with Java" value="${bg.course}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+        <div><span class="lbl">Total Exam Marks</span>
+          <input id="bg-marks" type="number" min="20" max="200" value="${bg.totalMarks}"></div>
+        <div><span class="lbl">Number of COs</span>
+          <input id="bg-ncos" type="number" min="2" max="10" value="${bg.numCOs}"></div>
+      </div>
+    </div>
+    <div>
+      <span class="lbl">Syllabus File</span>
+      ${uploadBox({id:'bg', fileObj:bg.sf, extracting:bg.bExtracting, extErr:bg.bExtErr, label:'Syllabus'})}
+    </div>
+  </div>
+  <div>
+    <span class="lbl">Or paste syllabus text</span>
+    <textarea id="bg-text" rows="7" style="resize:vertical" placeholder="Paste your full syllabus here...
+
+Unit I: Introduction to OOP — Concepts, Java features, JDK, JVM, Bytecode
+Unit II: Classes and Objects — Constructors, method overloading, static members
+Unit III: Inheritance — Single/multilevel, super keyword, method overriding, abstract classes
+Unit IV: Interfaces, Exceptions, Collections — try-catch-finally, ArrayList, Iterator
+Unit V: Multithreading and File I/O — Thread class, Runnable, synchronization, FileReader
+Unit VI: GUI with Swing — JFrame, JPanel, layout managers, event handling">${bg.st}</textarea>
+  </div>
+  ${bg.err?`<div class="al ae">⚠️ ${bg.err}</div>`:''}
+  <div class="row">
+    <button class="pu" id="b-bg" style="padding:10px 24px" ${bg.loading||bg.bExtracting?'disabled':''}>
+      ${bg.loading?'<span class="sp"></span> Generating Blueprint...':'✨ Generate Course Blueprint'}
+    </button>
+    ${bg.result?`
+      <button class="bl" id="b-bg-copy" style="padding:10px 14px">📋 Copy Blueprint</button>
+      <button class="gn" id="b-bg-use" style="padding:10px 14px">→ Use in Gap Analysis</button>
+      <button class="ot" id="b-bg-dl" style="padding:10px 12px;font-size:13px">⬇ Download .txt</button>
+      <button class="ot" id="b-bg-rs" style="padding:10px 12px;font-size:13px">Reset</button>
+    `:''}
+  </div>
+</div>
+
+${bg.result ? blueprintResultV(bg.result) : ''}
+</div>`;}
+
+function blueprintResultV(r){
+  return `<div id="bp-result">
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px">
+  <div class="st" style="margin:0">Generated Course Blueprint</div>
+  <div class="al ap" style="font-size:12px;padding:6px 12px">✨ AI-generated · Please review before using</div>
+</div>
+<div class="mg" style="margin-bottom:16px">
+  <div class="mc"><div class="ml">COs</div><div class="mv" style="color:var(--purple)">${r.course_outcomes?.length||0}</div></div>
+  <div class="mc"><div class="ml">Total Marks</div><div class="mv">${r.total_marks||S.bg.totalMarks}</div></div>
+  <div class="mc"><div class="ml">Units</div><div class="mv">${r.units?.length||0}</div></div>
+  <div class="mc"><div class="ml">Bloom Levels</div><div class="mv">${[...new Set((r.course_outcomes||[]).flatMap(c=>c.bloom_levels||[]))].length}/6</div></div>
+</div>
+<!-- CO Table -->
+<div class="card" style="margin-bottom:14px">
+  <div style="font-size:14px;font-weight:700;margin-bottom:12px">📋 Course Outcomes Table</div>
+  <div style="overflow-x:auto"><table class="tbl" style="min-width:620px">
+    <thead><tr><th>CO</th><th>Course Outcome Statement</th><th>Unit(s)</th><th>Bloom's Levels</th><th>Target Marks</th><th>%</th></tr></thead>
+    <tbody>${(r.course_outcomes||[]).map(co=>`<tr>
+      <td><span class="cob">${co.co_id}</span></td>
+      <td style="max-width:280px;line-height:1.5">${co.statement}</td>
+      <td style="color:var(--text2);white-space:nowrap">${co.units}</td>
+      <td>${(co.bloom_levels||[]).map(b=>`<span class="blb" style="margin:1px 2px;display:inline-block">${b}</span>`).join('')}</td>
+      <td><strong>${co.target_marks}M</strong></td>
+      <td><strong>${co.target_pct}%</strong></td>
+    </tr>`).join('')}</tbody>
+  </table></div>
+</div>
+<!-- PO Mapping -->
+${r.po_mapping&&r.po_mapping.length?`
+<div class="card" style="margin-bottom:14px">
+  <div style="font-size:14px;font-weight:700;margin-bottom:12px">🔗 CO-PO Mapping Matrix</div>
+  <div style="overflow-x:auto"><table class="tbl" style="min-width:480px">
+    <thead><tr><th>CO</th>${(r.po_mapping[0]?.pos||[]).map(p=>`<th style="text-align:center">${p.po}</th>`).join('')}</tr></thead>
+    <tbody>${r.po_mapping.map(row=>`<tr>
+      <td><span class="cob">${row.co_id}</span></td>
+      ${(row.pos||[]).map(p=>{
+        const col=p.level==='H'?'#166534':p.level==='M'?'#854d0e':'#6b7280';
+        const bg=p.level==='H'?'#dcfce7':p.level==='M'?'#fef9c3':'var(--bg3)';
+        return `<td style="text-align:center"><span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;background:${bg};color:${col}">${p.level}</span></td>`;
+      }).join('')}
+    </tr>`).join('')}</tbody>
+  </table></div>
+  <div style="font-size:11px;color:var(--text3);margin-top:6px">H = High &nbsp; M = Medium &nbsp; L = Low</div>
+</div>`:''}
+<!-- Charts -->
+<div class="cg">
+  <div class="card"><div style="font-size:14px;font-weight:700;margin-bottom:12px">Bloom's Level Coverage</div><canvas id="bp-bloom" style="max-height:220px"></canvas></div>
+  <div class="card"><div style="font-size:14px;font-weight:700;margin-bottom:12px">CO Target Marks</div><canvas id="bp-co" style="max-height:220px"></canvas></div>
+</div>
+<!-- Blueprint text -->
+<div class="card" style="margin-bottom:14px">
+  <div style="font-size:14px;font-weight:700;margin-bottom:10px">📄 Ready-to-Use Blueprint Text <span style="font-weight:400;color:var(--text2);font-size:12px">(copy and paste into Gap Analysis)</span></div>
+  <textarea id="bp-text-out" rows="14" style="font-family:monospace;font-size:12px;background:var(--bg3);resize:vertical" readonly>${formatBlueprintText(r)}</textarea>
+</div>
+</div>`;}
+
+function formatBlueprintText(r){
+  const lines=[];
+  lines.push(`COURSE BLUEPRINT — ${(r.course_name||'').toUpperCase()}`);
+  lines.push('='.repeat(65));
+  lines.push('');lines.push('COURSE OUTCOMES (COs)');lines.push('-'.repeat(65));
+  (r.course_outcomes||[]).forEach(co=>{
+    lines.push(`${co.co_id}: ${co.statement}`);
+    lines.push(`  [Bloom's Level: ${(co.bloom_levels||[]).join(', ')}]`);
+    lines.push(`  [Topics: ${co.keywords||co.topics||''}]`);
+    lines.push(`  [Unit: ${co.units}] [Target Marks: ${co.target_pct}%]`);
+    lines.push('');
+  });
+  lines.push('UNIT-WISE TOPIC KEYWORDS');lines.push('-'.repeat(65));
+  (r.units||[]).forEach(u=>{lines.push(`${u.name}: ${u.keywords||u.topics||''}`);});
+  lines.push('');lines.push('CO ATTAINMENT TARGETS');lines.push('-'.repeat(65));
+  (r.course_outcomes||[]).forEach(co=>{lines.push(`${co.co_id}: ${co.target_pct}% of total paper marks`);});
+  return lines.join('\n');
+}
+
+function drawBlueprintCharts(r){
+  const bCount={};BL.forEach(l=>bCount[l]=0);
+  (r.course_outcomes||[]).forEach(co=>(co.bloom_levels||[]).forEach(l=>{if(bCount[l]!==undefined)bCount[l]++;}));
+  const bpB=document.getElementById('bp-bloom');
+  if(bpB){
+    const lbl=BL.filter(l=>bCount[l]>0);
+    CI.bpB=new Chart(bpB,{type:'doughnut',data:{labels:lbl,datasets:[{data:lbl.map(l=>bCount[l]),backgroundColor:lbl.map(l=>BC[l]),borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{boxWidth:11,font:{size:11}}}}}});
+  }
+  const bpC=document.getElementById('bp-co');
+  if(bpC){
+    const cL=(r.course_outcomes||[]).map(c=>c.co_id);
+    const cD=(r.course_outcomes||[]).map(c=>c.target_marks);
+    const cols=['#7c3aed','#2563eb','#16a34a','#f59e0b','#ef4444','#0ea5e9','#ec4899','#14b8a6'];
+    CI.bpC=new Chart(bpC,{type:'bar',data:{labels:cL,datasets:[{label:'Target Marks',data:cD,backgroundColor:cols.map(c=>c+'99'),borderColor:cols,borderWidth:1,borderRadius:5}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,title:{display:true,text:'Marks'}}}}});
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   QP GAP ANALYSIS
+═══════════════════════════════════════════════════════ */
+function analyseV(){
+  const as=S.as,past=S.analyses.filter(a=>a.did===S.user.did);
+  return `<div>
+<div class="st" style="margin-bottom:4px">🔍 QP Gap Analysis</div>
+<p style="font-size:13px;color:var(--text2);margin-bottom:16px">Upload QP and blueprint (PDF, Word or TXT) · No CO tags needed · Full tabular + chart report</p>
+
+<div class="card g12" style="margin-bottom:16px">
+  <div class="tc">
+    <div>
+      <span class="lbl">Question Paper</span>
+      ${uploadBox({id:'qp', fileObj:as.qf, extracting:as.qExtracting, extErr:as.qExtErr, label:'Question Paper'})}
+      <span class="lbl" style="margin-top:10px">Or paste question paper text</span>
+      <textarea id="qt" rows="7" style="resize:vertical;margin-top:5px"
+        placeholder="Q1.(a) Define OOP concepts with examples. [10 marks]&#10;Q1.(b) Write a Java program for constructor overloading. [10 marks]&#10;Q2. Implement inheritance and method overriding in Java. [20 marks]&#10;Q3. Develop a multithreaded application using Runnable interface. [20 marks]&#10;Q4. Design a GUI form using Swing with event handling. [10 marks]">${as.qt}</textarea>
+    </div>
+    <div>
+      <span class="lbl">Course Blueprint</span>
+      <div style="font-size:12px;color:var(--purple);margin-bottom:6px;background:#f5f3ff;padding:6px 10px;border-radius:var(--r);border:1px solid #e9d5ff">
+        💡 Use <strong>Blueprint Generator</strong> tab to auto-create from your syllabus
+      </div>
+      ${uploadBox({id:'bp', fileObj:as.sf, extracting:as.sExtracting, extErr:as.sExtErr, label:'Blueprint / Syllabus'})}
+      <span class="lbl" style="margin-top:10px">Or paste blueprint text</span>
+      <textarea id="st" rows="6" style="resize:vertical;margin-top:5px"
+        placeholder="CO1: Understand OOP concepts and Java fundamentals. [Bloom: Remember, Understand] Target: 20%&#10;CO2: Implement classes using encapsulation and constructors. [Bloom: Apply] Target: 20%&#10;CO3: Apply inheritance and polymorphism. [Bloom: Apply, Analyse] Target: 20%&#10;CO4: Develop programs using interfaces, exceptions, Collections. [Bloom: Apply, Evaluate] Target: 15%&#10;CO5: Implement multithreading and file I/O. [Bloom: Apply, Create] Target: 15%&#10;CO6: Create GUI applications using Swing. [Bloom: Create, Evaluate] Target: 10%">${as.st}</textarea>
+    </div>
+  </div>
+  <div class="al ai" style="font-size:12px">ℹ️ <strong>Supported formats: PDF, DOCX, DOC, TXT.</strong> Text is extracted in your browser — files are never uploaded to any server.</div>
+  ${as.err?`<div class="al ae">⚠️ ${as.err}</div>`:''}
+  <div class="row">
+    <button class="gn" id="b-an" style="padding:10px 24px" ${as.loading||as.qExtracting||as.sExtracting?'disabled':''}>
+      ${as.loading?'<span class="sp"></span> Analysing...':'🔍 Run Gap Analysis'}
+    </button>
+    ${as.result?`<button class="bl" id="b-ew" style="padding:10px 14px">📄 Export Word</button>
+    <button class="ot" id="b-ep" style="padding:10px 12px">🖨 Print</button>`:''}
+    ${as.result||as.err?`<button class="ot" id="b-rs" style="padding:10px 12px;font-size:13px">Reset</button>`:''}
+  </div>
+</div>
+
+${as.result?reportV(as.result):''}
+
+${past.length>0?`<div style="margin-top:28px" class="no-print">
+<div class="st">Previous Analyses</div>
+<div class="card" style="padding:0;overflow:auto"><table class="tbl">
+<thead><tr><th>Date</th><th>QP Name</th><th>Questions</th><th>Compliance</th></tr></thead>
+<tbody>${past.map(a=>`<tr>
+<td style="font-size:12px;color:var(--text2)">${a.date}</td><td>${a.qn}</td><td>${a.q||'—'}</td>
+<td><span class="badge" style="background:${a.c>=75?'#dcfce7':a.c>=50?'#fef9c3':'#fee2e2'};color:${a.c>=75?'#166534':a.c>=50?'#854d0e':'#991b1b'}">${a.c}%</span></td>
+</tr>`).join('')}</tbody></table></div></div>`:''}
+</div>`;}
+
+/* ═══════════════════════════════════════════════════════
+   REPORT (Tables + Charts)
+═══════════════════════════════════════════════════════ */
+function reportV(r){
+  const tm=Object.values(r.marks_distribution||{}).reduce((a,b)=>a+b,0)||100;
+  const cc=r.compliance>=75?'var(--green)':r.compliance>=50?'var(--warn)':'var(--red)';
+  const cLbl=r.compliance>=75?'PASS':r.compliance>=50?'MARGINAL':'FAIL';
+  const cBg=r.compliance>=75?'#dcfce7':r.compliance>=50?'#fef9c3':'#fee2e2';
+  const cTx=r.compliance>=75?'#166534':r.compliance>=50?'#854d0e':'#991b1b';
+  return `<div id="rpt">
+<hr style="border:none;border-top:2px solid var(--border);margin-bottom:20px">
+<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:12px">
+  <div>
+    <div style="font-size:19px;font-weight:700">📊 Gap Analysis Report</div>
+    <div style="font-size:12px;color:var(--text2);margin-top:3px">Dept: <strong>${S.user.dept||'—'}</strong> · By: <strong>${S.user.name}</strong> · ${new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'})}</div>
+  </div>
+  <div style="background:${cBg};color:${cTx};padding:10px 20px;border-radius:var(--r);font-size:22px;font-weight:700;text-align:center">
+    ${r.compliance}%<div style="font-size:11px;font-weight:600;margin-top:2px">${cLbl}</div>
+  </div>
+</div>
+<div class="mg">
+  <div class="mc"><div class="ml">Compliance</div><div class="mv" style="color:${cc}">${r.compliance}%</div></div>
+  <div class="mc"><div class="ml">Questions</div><div class="mv">${r.total_questions}</div></div>
+  <div class="mc"><div class="ml">Total Marks</div><div class="mv">${tm}</div></div>
+  <div class="mc"><div class="ml">COs Mapped</div><div class="mv">${Object.keys(r.co_coverage||{}).length}</div></div>
+  <div class="mc"><div class="ml">Bloom Levels</div><div class="mv">${Object.values(r.blooms_coverage||{}).filter(v=>(v.marks||0)>0).length}/6</div></div>
+</div>
+<div class="cg">
+  <div class="card">
+    <div style="font-size:14px;font-weight:700;margin-bottom:12px">📘 Table 1: Bloom's Taxonomy Coverage</div>
+    <table class="tbl"><thead><tr><th>Level</th><th>Marks</th><th>Qs</th><th>Distribution</th><th>Status</th></tr></thead>
+    <tbody>${BL.map(l=>{const v=r.blooms_coverage?.[l]||{marks:0,questions:0};const m=v.marks||0,q=v.questions||0,p=Math.round(m/tm*100);
+    return `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${BC[l]};margin-right:5px;vertical-align:middle"></span>${l}</td>
+    <td><strong>${m}M</strong></td><td>${q}</td>
+    <td><div style="display:flex;align-items:center;gap:6px"><div class="pb" style="flex:1"><div class="pf" style="width:${p}%;background:${BC[l]}"></div></div><span style="font-size:11px;min-width:28px">${p}%</span></div></td>
+    <td style="color:${m>0?'#166534':'#991b1b'};font-size:12px">${m>0?'✓':'✗'}</td></tr>`;}).join('')}</tbody></table>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column">
+    <div style="font-size:14px;font-weight:700;margin-bottom:12px">Chart 1: Bloom's Distribution</div>
+    <div style="flex:1;display:flex;align-items:center;justify-content:center"><canvas id="c-bp" style="max-height:230px"></canvas></div>
+  </div>
+</div>
+<div class="cg">
+  <div class="card">
+    <div style="font-size:14px;font-weight:700;margin-bottom:12px">🎯 Table 2: CO Coverage</div>
+    <table class="tbl"><thead><tr><th>CO</th><th>Marks</th><th>Actual%</th><th>Target%</th><th>Variance</th></tr></thead>
+    <tbody>${Object.entries(r.co_coverage||{}).map(([co,d])=>{const tgt=r.co_targets?.[co]||0,v=tgt?d.pct-tgt:null,vc=v===null?'var(--text2)':v>=0?'#166534':'#991b1b';
+    return `<tr><td><span class="cob">${co}</span></td><td><strong>${d.marks}M</strong></td>
+    <td><div style="display:flex;align-items:center;gap:6px"><div class="pb" style="flex:1"><div class="pf" style="width:${Math.min(d.pct,100)}%;background:var(--blue)"></div></div><span style="font-size:11px;min-width:28px">${d.pct}%</span></div></td>
+    <td style="color:var(--text2)">${tgt?tgt+'%':'—'}</td>
+    <td style="color:${vc};font-weight:600">${v===null?'—':v>=0?'+'+v+'%':v+'%'}</td></tr>`;}).join('')}</tbody></table>
+    <div style="font-size:11px;color:var(--text3);margin-top:6px">Auto-mapped — no CO tags needed in QP</div>
+  </div>
+  <div class="card"><div style="font-size:14px;font-weight:700;margin-bottom:12px">Chart 2: CO Actual vs Target</div><canvas id="c-cb" style="max-height:230px"></canvas></div>
+</div>
+${r.marks_distribution&&Object.keys(r.marks_distribution).length?`
+<div class="cg">
+  <div class="card">
+    <div style="font-size:14px;font-weight:700;margin-bottom:12px">📚 Table 3: Marks by Unit/Topic</div>
+    <table class="tbl"><thead><tr><th>Unit / Topic</th><th>Marks</th><th>% of Paper</th></tr></thead>
+    <tbody>${Object.entries(r.marks_distribution).map(([u,m])=>{const p=Math.round(m/tm*100);return `<tr><td>${u}</td><td><strong>${m}M</strong></td>
+    <td><div style="display:flex;align-items:center;gap:6px"><div class="pb" style="flex:1"><div class="pf" style="width:${p}%;background:var(--green)"></div></div><span style="font-size:11px;min-width:28px">${p}%</span></div></td></tr>`;}).join('')}</tbody></table>
+  </div>
+  <div class="card"><div style="font-size:14px;font-weight:700;margin-bottom:12px">Chart 3: Unit Distribution</div><canvas id="c-ud" style="max-height:230px"></canvas></div>
+</div>`:''}
+<div class="cg">
+  <div class="card"><div style="font-size:14px;font-weight:700;margin-bottom:12px">Chart 4: Bloom's Radar</div><canvas id="c-br" style="max-height:230px"></canvas></div>
+  <div class="card"><div style="font-size:14px;font-weight:700;margin-bottom:12px">Chart 5: CO Marks Bar</div><canvas id="c-cm" style="max-height:230px"></canvas></div>
+</div>
+${r.co_question_map&&r.co_question_map.length?`
+<div class="card" style="margin-bottom:16px">
+  <div style="font-size:14px;font-weight:700;margin-bottom:10px">Table 4: Question → CO Mapping <span style="font-weight:400;color:var(--text2);font-size:12px">(Auto-inferred)</span></div>
+  <div style="overflow-x:auto"><table class="tbl" style="min-width:520px">
+    <thead><tr><th>#</th><th>Question</th><th>CO</th><th>Bloom Level</th><th>Marks</th></tr></thead>
+    <tbody>${r.co_question_map.map((q,i)=>`<tr><td style="color:var(--text2);font-weight:600">${i+1}</td><td>${q.question}</td><td><span class="cob">${q.co}</span></td><td><span class="blb">${q.bloom}</span></td><td><strong>${q.marks}M</strong></td></tr>`).join('')}</tbody>
+  </table></div>
+</div>`:''}
+<div class="tc" style="margin-bottom:0">
+  <div class="card">
+    <div style="font-size:14px;font-weight:700;margin-bottom:10px">⚠️ Gaps Identified${r.gaps?.length?` (${r.gaps.length})`:''}</div>
+    ${r.gaps&&r.gaps.length?r.gaps.map(g=>`<div class="gi">${g}</div>`).join(''):`<div class="al ao">✅ No significant gaps.</div>`}
+  </div>
+  <div class="card">
+    <div style="font-size:14px;font-weight:700;margin-bottom:10px">💡 Suggestions</div>
+    ${r.suggestions&&r.suggestions.length?r.suggestions.map(s=>`<div class="si">${s}</div>`).join(''):`<div style="color:var(--text2);font-size:13px">No adjustments needed.</div>`}
+  </div>
+</div>
+</div>`;}
+
+/* ═══════════════════════════════════════════════════════
+   DRAW CHARTS
+═══════════════════════════════════════════════════════ */
+function drawCharts(r){
+  const tm=Object.values(r.marks_distribution||{}).reduce((a,b)=>a+b,0)||100;
+  const opt={responsive:true,maintainAspectRatio:true};
+  const bL=[],bD=[],bC=[];
+  BL.forEach(l=>{const m=(r.blooms_coverage?.[l]?.marks)||0;if(m>0){bL.push(l);bD.push(m);bC.push(BC[l]);}});
+  const bp=document.getElementById('c-bp');
+  if(bp&&bD.length) CI.bp=new Chart(bp,{type:'pie',data:{labels:bL,datasets:[{data:bD,backgroundColor:bC,borderWidth:2,borderColor:'#fff'}]},options:{...opt,plugins:{legend:{position:'bottom',labels:{boxWidth:11,font:{size:11}}}}}});
+  const coK=Object.keys(r.co_coverage||{});
+  const cb=document.getElementById('c-cb');
+  if(cb&&coK.length) CI.cb=new Chart(cb,{type:'bar',data:{labels:coK,datasets:[
+    {label:'Actual %',data:coK.map(k=>r.co_coverage[k].pct),backgroundColor:'#2563eb99',borderColor:'#2563eb',borderWidth:1,borderRadius:4},
+    {label:'Target %',data:coK.map(k=>r.co_targets?.[k]||0),backgroundColor:'#16a34a55',borderColor:'#16a34a',borderWidth:1,borderRadius:4}
+  ]},options:{...opt,plugins:{legend:{position:'top',labels:{boxWidth:11,font:{size:11}}}},scales:{y:{beginAtZero:true,max:100}}}});
+  if(r.marks_distribution&&Object.keys(r.marks_distribution).length){
+    const uL=Object.keys(r.marks_distribution),uD=Object.values(r.marks_distribution);
+    const uC=['#16a34a','#2563eb','#f59e0b','#8b5cf6','#ef4444','#0ea5e9','#ec4899'];
+    const ud=document.getElementById('c-ud');
+    if(ud) CI.ud=new Chart(ud,{type:'doughnut',data:{labels:uL,datasets:[{data:uD,backgroundColor:uC.slice(0,uL.length),borderWidth:2,borderColor:'#fff'}]},options:{...opt,plugins:{legend:{position:'bottom',labels:{boxWidth:11,font:{size:10}}}}}});
+  }
+  const br=document.getElementById('c-br');
+  if(br) CI.br=new Chart(br,{type:'radar',data:{labels:BL,datasets:[{label:'Marks',data:BL.map(l=>(r.blooms_coverage?.[l]?.marks)||0),backgroundColor:'rgba(22,163,74,.15)',borderColor:'#16a34a',pointBackgroundColor:'#16a34a',borderWidth:2}]},options:{...opt,plugins:{legend:{display:false}},scales:{r:{beginAtZero:true,pointLabels:{font:{size:11}},ticks:{font:{size:10}}}}}});
+  const cm=document.getElementById('c-cm');
+  if(cm&&coK.length) CI.cm=new Chart(cm,{type:'bar',data:{labels:coK,datasets:[{label:'Marks',data:coK.map(k=>r.co_coverage[k].marks),backgroundColor:['#2563eb','#16a34a','#f59e0b','#8b5cf6','#ef4444','#0ea5e9'].slice(0,coK.length),borderWidth:0,borderRadius:5}]},options:{...opt,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,title:{display:true,text:'Marks'}}}}});
+}
+
+/* ═══════════════════════════════════════════════════════
+   BIND
+═══════════════════════════════════════════════════════ */
+function bind(){
+  const q=s=>document.querySelector(s);
+  const qa=s=>document.querySelectorAll(s);
+
+  q('#b-login')?.addEventListener('click',doLogin);
+  q('#lp')?.addEventListener('keydown',e=>e.key==='Enter'&&doLogin());
+  q('#b-out')?.addEventListener('click',()=>{S.user=null;S.screen='login';S.lf={u:'',p:'',err:''};render();});
+  qa('.tab').forEach(t=>t.addEventListener('click',()=>{S.tab=t.dataset.tab;render();}));
+  qa('[data-ctab]').forEach(t=>t.addEventListener('click',()=>{S.ctab=t.dataset.ctab;render();}));
+  q('#b-add')?.addEventListener('click',()=>{S.modal='add';S.nd={name:'',cn:'',cu:'',cp:''};render();});
+  q('#b-mc')?.addEventListener('click',()=>{S.modal=null;render();});
+  q('#mbo')?.addEventListener('click',e=>{if(e.target.id==='mbo'){S.modal=null;render();}});
+  q('#b-ms')?.addEventListener('click',doAddDept);
+  qa('[data-del]').forEach(b=>b.addEventListener('click',()=>{
+    const id=parseInt(b.dataset.del);
+    S.depts=S.depts.filter(d=>d.id!==id);S.users=S.users.filter(u=>u.did!==id);render();
+  }));
+
+  // API key
+  q('#b-sk')?.addEventListener('click',()=>{
+    const k=(q('#k-in')?.value||'').trim();
+    if(!k){alert('Please paste your Groq API key (starts with gsk_).');return;}
+    S.key=k;localStorage.setItem('qp_groq',k);render();
+  });
+
+  // ── QP Analysis uploads ──
+  q('#qp-drop')?.addEventListener('click',()=>q('#qp-file')?.click());
+  q('#qp-file')?.addEventListener('change',e=>handleFile(e.target.files[0],'qp'));
+  q('#bp-drop')?.addEventListener('click',()=>q('#bp-file')?.click());
+  q('#bp-file')?.addEventListener('change',e=>handleFile(e.target.files[0],'bp'));
+
+  // Drag and drop for QP analysis
+  setupDrop('qp-drop','qp');
+  setupDrop('bp-drop','bp');
+
+  q('#qt')?.addEventListener('input',e=>S.as.qt=e.target.value);
+  q('#st')?.addEventListener('input',e=>S.as.st=e.target.value);
+  q('#b-an')?.addEventListener('click',doAnalyse);
+  q('#b-ew')?.addEventListener('click',doExportWord);
+  q('#b-ep')?.addEventListener('click',()=>window.print());
+  q('#b-rs')?.addEventListener('click',()=>{
+    Object.values(CI).forEach(c=>{try{c.destroy()}catch(e){}});CI={};
+    S.as={qf:null,sf:null,qt:'',st:'',qExtracting:false,sExtracting:false,qExtErr:'',sExtErr:'',loading:false,result:null,err:null};render();
+  });
+
+  // ── Blueprint uploads ──
+  q('#bg-drop')?.addEventListener('click',()=>q('#bg-file')?.click());
+  q('#bg-file')?.addEventListener('change',e=>handleFile(e.target.files[0],'bg'));
+  setupDrop('bg-drop','bg');
+
+  q('#bg-text')?.addEventListener('input',e=>S.bg.st=e.target.value);
+  q('#bg-course')?.addEventListener('input',e=>S.bg.course=e.target.value);
+  q('#bg-marks')?.addEventListener('input',e=>S.bg.totalMarks=parseInt(e.target.value)||70);
+  q('#bg-ncos')?.addEventListener('input',e=>S.bg.numCOs=parseInt(e.target.value)||6);
+  q('#b-bg')?.addEventListener('click',doGenerateBlueprint);
+  q('#b-bg-copy')?.addEventListener('click',()=>{
+    const ta=q('#bp-text-out');if(!ta)return;
+    ta.select();document.execCommand('copy');
+    const btn=q('#b-bg-copy');if(btn){btn.textContent='✓ Copied!';setTimeout(()=>{if(q('#b-bg-copy'))q('#b-bg-copy').textContent='📋 Copy Blueprint';},1800);}
+  });
+  q('#b-bg-use')?.addEventListener('click',()=>{
+    const txt=q('#bp-text-out')?.value||'';
+    S.as.st=txt;S.ctab='analyse';render();
+    setTimeout(()=>{const ta=q('#st');if(ta)ta.value=txt;},50);
+  });
+  q('#b-bg-dl')?.addEventListener('click',()=>{
+    const txt=q('#bp-text-out')?.value||'';
+    const blob=new Blob([txt],{type:'text/plain;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=`Blueprint_${(S.bg.course||'Course').replace(/\s+/g,'_')}.txt`;a.click();URL.revokeObjectURL(a.href);
+  });
+  q('#b-bg-rs')?.addEventListener('click',()=>{
+    S.bg={sf:null,st:'',bExtracting:false,bExtErr:'',loading:false,result:null,err:null,course:'',totalMarks:70,numCOs:6};render();
+  });
+}
+
+function setupDrop(dropId, slot){
+  const el=document.getElementById(dropId);
+  if(!el) return;
+  el.addEventListener('dragover',e=>{e.preventDefault();el.style.borderColor='var(--green)';});
+  el.addEventListener('dragleave',()=>{el.style.borderColor='';});
+  el.addEventListener('drop',e=>{e.preventDefault();el.style.borderColor='';const f=e.dataTransfer?.files?.[0];if(f)handleFile(f,slot);});
+}
+
+/* ═══════════════════════════════════════════════════════
+   HANDLE FILE UPLOAD + EXTRACTION
+═══════════════════════════════════════════════════════ */
+async function handleFile(file, slot){
+  if(!file) return;
+  const name=file.name.toLowerCase();
+  const allowed=['.txt','.pdf','.doc','.docx'];
+  if(!allowed.some(ext=>name.endsWith(ext))){
+    alert('Please upload a PDF, Word (.docx/.doc), or TXT file.');return;
+  }
+
+  if(slot==='qp'){
+    S.as.qf=file;S.as.qExtracting=true;S.as.qExtErr='';S.as.result=null;render();
+    try{const txt=await extractText(file);S.as.qt=txt;S.as.qExtracting=false;render();}
+    catch(e){S.as.qExtracting=false;S.as.qExtErr=e.message;render();}
+  } else if(slot==='bp'){
+    S.as.sf=file;S.as.sExtracting=true;S.as.sExtErr='';S.as.result=null;render();
+    try{const txt=await extractText(file);S.as.st=txt;S.as.sExtracting=false;render();}
+    catch(e){S.as.sExtracting=false;S.as.sExtErr=e.message;render();}
+  } else if(slot==='bg'){
+    S.bg.sf=file;S.bg.bExtracting=true;S.bg.bExtErr='';S.bg.result=null;render();
+    try{const txt=await extractText(file);S.bg.st=txt;S.bg.bExtracting=false;render();}
+    catch(e){S.bg.bExtracting=false;S.bg.bExtErr=e.message;render();}
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   ACTIONS
+═══════════════════════════════════════════════════════ */
+function doLogin(){
+  const u=document.querySelector('#lu')?.value.trim(),p=document.querySelector('#lp')?.value.trim();
+  const found=S.users.find(x=>x.username===u&&x.password===p);
+  if(!found){S.lf={u,p,err:'Invalid username or password.'};render();return;}
+  S.user=found;S.screen='main';S.lf={u:'',p:'',err:''};S.tab='depts';render();
+}
+
+function doAddDept(){
+  const g=id=>document.querySelector(id)?.value.trim()||'';
+  const name=g('#nd-n'),cn=g('#nd-cn'),cu=g('#nd-cu'),cp=g('#nd-cp');
+  if(!name||!cn||!cu||!cp){alert('All fields required.');return;}
+  if(S.users.find(u=>u.username===cu)){alert('Username already taken.');return;}
+  const id=Date.now();
+  S.depts.push({id,name,cn,cu});
+  S.users.push({id:id+1,username:cu,password:cp,role:'coordinator',name:cn,dept:name,did:id});
+  S.modal=null;render();
+}
+
+function getKey(){return(document.querySelector('#k-in')?.value||'').trim()||S.key;}
+function checkKey(){const k=getKey();if(!k||!k.startsWith('gsk_')){alert('Please enter your Groq API key (gsk_...) in the key box above.');return false;}S.key=k;localStorage.setItem('qp_groq',k);return true;}
+
+async function groqCall(prompt,maxTokens=2800){
+  const key=getKey();
+  const resp=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
+    body:JSON.stringify({model:'llama-3.3-70b-versatile',messages:[
+      {role:'system',content:'You are an expert academic curriculum designer and QA evaluator. Always reply with raw valid JSON only. No markdown, no backticks, no text before or after the JSON object.'},
+      {role:'user',content:prompt}
+    ],temperature:0.2,max_tokens:maxTokens})
+  });
+  const data=await resp.json();
+  if(!resp.ok||data.error) throw new Error(data.error?.message||`HTTP ${resp.status}`);
+  const raw=data.choices?.[0]?.message?.content||'';
+  if(!raw) throw new Error('Empty response from Groq.');
+  return JSON.parse(raw.replace(/```json|```/g,'').trim());
+}
+
+function groqErrMsg(e){
+  let m=e.message||'Unknown error';
+  if(m.includes('401')||m.includes('Unauthorized')) return 'Invalid API key. Check at console.groq.com → API Keys.';
+  if(m.includes('429')) return 'Rate limit hit. Wait 30 seconds and retry.';
+  if(m.includes('Failed to fetch')||m.includes('NetworkError')) return 'Cannot reach Groq. Check your internet connection.';
+  return m;
+}
+
+async function doGenerateBlueprint(){
+  if(S.bg.loading||S.bg.bExtracting) return;
+  if(!checkKey()) return;
+  const syllabus=S.bg.st||(document.querySelector('#bg-text')?.value||'').trim();
+  if(!syllabus){S.bg.err='Please provide the syllabus (upload a file or paste text).';render();return;}
+  const course=(document.querySelector('#bg-course')?.value||S.bg.course||'the course').trim();
+  const totalMarks=parseInt(document.querySelector('#bg-marks')?.value||S.bg.totalMarks)||70;
+  const numCOs=parseInt(document.querySelector('#bg-ncos')?.value||S.bg.numCOs)||6;
+  S.bg.loading=true;S.bg.err=null;S.bg.result=null;S.bg.course=course;S.bg.totalMarks=totalMarks;S.bg.numCOs=numCOs;render();
+  const prompt=`You are an expert academic curriculum designer. Generate a comprehensive Course Blueprint from the syllabus below.
+
+COURSE NAME: ${course}
+TOTAL EXAM MARKS: ${totalMarks}
+NUMBER OF COURSE OUTCOMES TO GENERATE: ${numCOs}
+
+SYLLABUS:
+${syllabus}
+
+Rules:
+- Generate exactly ${numCOs} Course Outcomes
+- Distribute ${totalMarks} total marks across COs (target_marks must sum to exactly ${totalMarks})
+- Each CO statement must start with a Bloom's action verb
+- Assign realistic bloom levels matching the topics
+- Map to PO1-PO7 with H/M/L ratings
+
+Reply ONLY with this raw JSON structure (no markdown, no backticks):
+{"course_name":"${course}","total_marks":${totalMarks},"course_outcomes":[{"co_id":"CO1","statement":"...","bloom_levels":["Remember","Understand"],"units":"Unit I","topics":"topic1, topic2","keywords":"keyword1, keyword2","target_marks":<int>,"target_pct":<int>}],"units":[{"name":"Unit I: Title","keywords":"key topics"}],"po_mapping":[{"co_id":"CO1","pos":[{"po":"PO1","level":"H"},{"po":"PO2","level":"M"},{"po":"PO3","level":"H"},{"po":"PO4","level":"M"},{"po":"PO5","level":"L"},{"po":"PO6","level":"L"},{"po":"PO7","level":"L"}]}]}`;
+  try{
+    const result=await groqCall(prompt,3000);
+    S.bg.result=result;S.bg.loading=false;render();
+    setTimeout(()=>{document.getElementById('bp-result')?.scrollIntoView({behavior:'smooth'});drawBlueprintCharts(result);},100);
+  }catch(e){S.bg.loading=false;S.bg.err='Blueprint generation failed: '+groqErrMsg(e);render();}
+}
+
+async function doAnalyse(){
+  if(S.as.loading||S.as.qExtracting||S.as.sExtracting) return;
+  if(!checkKey()) return;
+  const qp=S.as.qt||(document.querySelector('#qt')?.value||'').trim();
+  const bp=S.as.st||(document.querySelector('#st')?.value||'').trim();
+  if(!qp){S.as.err='Please provide the question paper (upload a file or paste text).';render();return;}
+  if(!bp){S.as.err='Please provide the course blueprint (upload a file or paste text).';render();return;}
+  S.as.loading=true;S.as.err=null;S.as.result=null;render();
+  const prompt=`You are an expert academic quality assurance evaluator. Analyse this question paper against the course blueprint.
+
+The question paper has NO CO tags. Infer CO mapping by matching question content to CO keyword descriptions in the blueprint.
+
+QUESTION PAPER:
+${qp}
+
+COURSE BLUEPRINT:
+${bp}
+
+Instructions:
+1. Parse blueprint: extract each CO, topic keywords, Bloom's levels, target marks %.
+2. Per question: match to best CO by topic keywords, detect Bloom's verb.
+   Verb guide: define/list/state=Remember, explain/describe/discuss=Understand, apply/solve/implement/write/compute=Apply, analyse/compare/differentiate/examine=Analyse, evaluate/justify/assess/critique=Evaluate, design/create/develop/construct=Create.
+3. Extract marks from QP text. Compute all stats. Include co_targets from blueprint.
+
+Reply ONLY with raw JSON (no markdown, no backticks):
+{"compliance":<int 0-100>,"total_questions":<int>,"blooms_coverage":{"Remember":{"marks":<int>,"questions":<int>},"Understand":{"marks":<int>,"questions":<int>},"Apply":{"marks":<int>,"questions":<int>},"Analyse":{"marks":<int>,"questions":<int>},"Evaluate":{"marks":<int>,"questions":<int>},"Create":{"marks":<int>,"questions":<int>}},"co_coverage":{"CO1":{"marks":<int>,"pct":<int>,"auto_mapped":true}},"co_targets":{"CO1":<int>},"marks_distribution":{"topic":<int>},"co_question_map":[{"question":"<60chars>","co":"CO1","bloom":"Apply","marks":<int>}],"gaps":["string"],"suggestions":["string"]}`;
+  try{
+    const result=await groqCall(prompt);
+    S.analyses.push({id:Date.now(),did:S.user.did,dn:S.user.dept,qn:S.as.qf?.name||'Pasted QP',c:result.compliance,q:result.total_questions,date:new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})});
+    S.as.result=result;S.as.loading=false;render();
+    setTimeout(()=>document.getElementById('rpt')?.scrollIntoView({behavior:'smooth'}),100);
+  }catch(e){S.as.loading=false;S.as.err='Analysis failed: '+groqErrMsg(e);render();}
+}
+
+/* ═══════════════════════════════════════════════════════
+   WORD EXPORT
+═══════════════════════════════════════════════════════ */
+function doExportWord(){
+  const r=S.as.result;if(!r)return;
+  const tm=Object.values(r.marks_distribution||{}).reduce((a,b)=>a+b,0)||100;
+  const cLbl=r.compliance>=75?'PASS':r.compliance>=50?'MARGINAL':'FAIL';
+  const cBg=r.compliance>=75?'#dcfce7':r.compliance>=50?'#fef9c3':'#fee2e2';
+  const cTx=r.compliance>=75?'#166534':r.compliance>=50?'#854d0e':'#991b1b';
+  const th=`padding:8px 10px;border:1px solid #bbb;background:#f0fdf4;font-weight:600;font-size:13px`;
+  const td=`padding:7px 10px;border:1px solid #ddd;font-size:13px`;
+  const bloomRows=BL.map(l=>{const v=r.blooms_coverage?.[l]||{marks:0,questions:0};const m=v.marks||0,q=v.questions||0,p=Math.round(m/tm*100);
+    return `<tr><td style="${td}">${l}</td><td style="${td};text-align:center"><b>${m}M</b></td><td style="${td};text-align:center">${q}</td><td style="${td};text-align:center">${p}%</td><td style="${td};text-align:center;color:${m>0?'#166534':'#991b1b'}">${m>0?'✓ Covered':'✗ Missing'}</td></tr>`;}).join('');
+  const coRows=Object.entries(r.co_coverage||{}).map(([co,d])=>{const tgt=r.co_targets?.[co]||0,v=tgt?d.pct-tgt:null,vc=v===null?'#555':v>=0?'#166534':'#991b1b';
+    return `<tr><td style="${td}"><b>${co}</b></td><td style="${td};text-align:center"><b>${d.marks}M</b></td><td style="${td};text-align:center">${d.pct}%</td><td style="${td};text-align:center">${tgt?tgt+'%':'—'}</td><td style="${td};text-align:center;color:${vc};font-weight:600">${v===null?'—':v>=0?'+'+v+'%':v+'%'}</td></tr>`;}).join('');
+  const unitRows=Object.entries(r.marks_distribution||{}).map(([u,m])=>`<tr><td style="${td}">${u}</td><td style="${td};text-align:center"><b>${m}M</b></td><td style="${td};text-align:center">${Math.round(m/tm*100)}%</td></tr>`).join('');
+  const mapRows=(r.co_question_map||[]).map((q,i)=>`<tr><td style="${td};text-align:center">${i+1}</td><td style="${td}">${q.question}</td><td style="${td};text-align:center"><b>${q.co}</b></td><td style="${td};text-align:center">${q.bloom}</td><td style="${td};text-align:center"><b>${q.marks}M</b></td></tr>`).join('');
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8">
+<style>body{font-family:Arial,sans-serif;margin:36px;color:#1a1a1a;font-size:13px}h2{font-size:15px;color:#166534;margin:22px 0 10px;border-bottom:2px solid #16a34a;padding-bottom:4px}table{width:100%;border-collapse:collapse;margin-bottom:18px}.hdr{display:flex;justify-content:space-between;align-items:flex-start;background:#f8f8f8;padding:16px;border-radius:6px;margin-bottom:20px;border:1px solid #ddd}.score{background:${cBg};color:${cTx};padding:10px 20px;border-radius:6px;font-size:22px;font-weight:700;text-align:center}.srow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px}.sc{background:#f8f8f8;border:1px solid #ddd;border-radius:6px;padding:10px;text-align:center}.sc .l{font-size:10px;color:#888;text-transform:uppercase;font-weight:600}.sc .v{font-size:20px;font-weight:700}.footer{margin-top:28px;padding-top:10px;border-top:1px solid #ddd;font-size:11px;color:#888;text-align:center}</style>
+</head><body>
+<div class="hdr">
+  <div><div style="font-size:18px;font-weight:700;margin-bottom:4px">📋 QP Compliance Gap Analysis Report</div>
+  <div style="font-size:12px;color:#555">Dept: <b>${S.user.dept||'—'}</b> &nbsp;|&nbsp; By: <b>${S.user.name}</b> &nbsp;|&nbsp; ${new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'})}</div>
+  <div style="font-size:12px;color:#555;margin-top:2px">QP: <b>${S.as.qf?.name||'Pasted text'}</b></div></div>
+  <div class="score">${r.compliance}%<div style="font-size:11px;font-weight:600;margin-top:2px">${cLbl}</div></div>
+</div>
+<div class="srow">
+  <div class="sc"><div class="l">Compliance</div><div class="v" style="color:${cTx}">${r.compliance}%</div></div>
+  <div class="sc"><div class="l">Questions</div><div class="v">${r.total_questions}</div></div>
+  <div class="sc"><div class="l">Total Marks</div><div class="v">${tm}</div></div>
+  <div class="sc"><div class="l">COs Mapped</div><div class="v">${Object.keys(r.co_coverage||{}).length}</div></div>
+  <div class="sc"><div class="l">Bloom Levels</div><div class="v">${Object.values(r.blooms_coverage||{}).filter(v=>(v.marks||0)>0).length}/6</div></div>
+</div>
+<h2>Table 1: Bloom's Taxonomy Coverage</h2>
+<table><thead><tr><th style="${th}">Level</th><th style="${th};text-align:center">Marks</th><th style="${th};text-align:center">Questions</th><th style="${th};text-align:center">% Share</th><th style="${th};text-align:center">Status</th></tr></thead><tbody>${bloomRows}</tbody></table>
+<h2>Table 2: Course Outcome (CO) Coverage</h2>
+<table><thead><tr><th style="${th}">CO</th><th style="${th};text-align:center">Marks</th><th style="${th};text-align:center">Actual%</th><th style="${th};text-align:center">Target%</th><th style="${th};text-align:center">Variance</th></tr></thead><tbody>${coRows}</tbody></table>
+${unitRows?`<h2>Table 3: Marks by Unit/Topic</h2><table><thead><tr><th style="${th}">Unit/Topic</th><th style="${th};text-align:center">Marks</th><th style="${th};text-align:center">%</th></tr></thead><tbody>${unitRows}</tbody></table>`:''}
+${mapRows?`<h2>Table 4: Question → CO Mapping</h2><table><thead><tr><th style="${th};text-align:center">#</th><th style="${th}">Question</th><th style="${th};text-align:center">CO</th><th style="${th};text-align:center">Bloom</th><th style="${th};text-align:center">Marks</th></tr></thead><tbody>${mapRows}</tbody></table>`:''}
+<h2>Gaps Identified</h2>
+${(r.gaps||[]).length?r.gaps.map((g,i)=>`<p style="margin:4px 0;padding:7px 10px;background:#fefce8;border-left:3px solid #eab308;font-size:13px">${i+1}. ${g}</p>`).join(''):'<p style="color:#166534;padding:7px 10px;background:#f0fdf4;border-left:3px solid #16a34a">✅ No significant gaps.</p>'}
+<h2>Suggested Adjustments</h2>
+${(r.suggestions||[]).length?r.suggestions.map((s,i)=>`<p style="margin:4px 0;padding:7px 10px;background:#f0fdf4;border-left:3px solid #16a34a;font-size:13px">${i+1}. ${s}</p>`).join(''):'<p style="color:#555">No adjustments required.</p>'}
+<div class="footer">Generated by QP Compliance Checker · Powered by Groq (Free) · ${new Date().toLocaleString('en-IN')}</div>
+</body></html>`;
+  const blob=new Blob(['\ufeff'+html],{type:'application/msword;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`QP_Report_${(S.user.dept||'Dept').replace(/\s+/g,'_')}.doc`;a.click();URL.revokeObjectURL(a.href);
+}
+
+render();
+</script>
+</body>
+</html>
